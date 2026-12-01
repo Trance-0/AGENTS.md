@@ -156,6 +156,11 @@ you start a round, and again before you claim it's done.
     asked; silently mutating global git state.
 38. Scope creep: expanding a bug-fix round into a refactor without checking
     whether the owner wanted that.
+39. Creating a feature, fix, docs, scratch, or PR branch for an unprotected
+    `main`, including through a worktree or API. Agents work directly on
+    `main`; a feature branch is allowed only when protection rejects direct
+    commit and a CR/PR is required. Existing `ai-infra-v0` is reserved for
+    infrastructure in the AGENTS.md repository itself.
 
 ---
 
@@ -257,6 +262,9 @@ Adapt to the repo's stack. Default bar:
 - [ ] No `git worktree` / branch / stash state was created, dropped, or
       switched without explicit approval.
 - [ ] Unrecognized files and in-progress branches were left alone.
+- [ ] No feature branch was created for an unprotected `main`. Any branch
+      used for a protected-main CR/PR was necessary for the rejected direct
+      commit; AGENTS.md uses only existing `main` and `ai-infra-v0`.
 
 ### 2.7 Handoff
 

@@ -21,3 +21,10 @@ and `docs/deployment/`.
 
 Rule changes land on `main` and are merged into `ai-infra-v0`; code changes land
 directly on `ai-infra-v0`.
+
+AI agents work directly on an unprotected `main`; they do not create feature
+branches for convenience. If `main` is protected and direct commit is rejected,
+a feature branch is allowed only for the required CR/PR. This repository alone
+also retains the existing `ai-infra-v0` branch for infrastructure work. Stale
+branches never authorize new branching; branch deletion requires explicit owner
+approval (see `AGENTS.md` §1.5 and §6).

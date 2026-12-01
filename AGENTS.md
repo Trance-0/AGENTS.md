@@ -591,14 +591,27 @@ fails, fix the underlying issue; do not just remove the check.
 - Lint/format-only churn: auto-resolve if no semantic change. If the user
   already asked to commit, include formatting in the same commit.
 - PR titles stay under 70 characters. Use the body for detail.
-- **Push verified work to `main` by default.** Fetch the current remote `main`
-  before starting. If it is unprotected, work directly on `main`, run the
-  relevant checks, and push normally. Other branches are not a reason to
-  create a feature branch or wait for a separate push request.
-- If `main` is protected, push a topic branch and open a PR targeting `main`.
-  Respect required checks and reviews; never bypass protection. If a normal
-  push is rejected, check why rather than force-pushing. Honor explicit
-  local-only requests and do not publish unrelated or failing work.
+- **Personal projects: use the existing `main` when it is unprotected.** AI
+  agents must not create feature, fix, docs, topic, scratch, or PR branches
+  for an unprotected `main`; commit and push verified work directly there.
+  A new branch is human-created by default.
+- **Protected-main CR exception:** if `main` is protected and a direct commit
+  is rejected, a feature branch may be used only to open the required CR/PR.
+  Keep that exception narrow; do not create a branch merely because another
+  branch exists or because a separate review would be convenient. If the
+  human must create the branch, ask them to do so; never bypass protection.
+- **AGENTS.md repository exception:** the expected retained branches are
+  `main` (plain-text prompts and rules) and `ai-infra-v0` (plugins, dashboard,
+  and infrastructure). Work directly on the appropriate existing branch.
+  Keep shared rules synchronized on both; do not create an integration or
+  feature branch, rename `ai-infra-v0`, or copy this two-branch exception to
+  other personal projects. Deleting stale branches still requires explicit
+  owner approval under §1.5.
+- If branch protection requires a PR, use an existing human-created branch
+  permitted for that work, or ask the human to create one. Never create a
+  topic branch automatically or bypass required checks and reviews. If a
+  normal push is rejected, check why rather than force-pushing. Honor
+  explicit local-only requests and do not publish unrelated or failing work.
 - Force-pushing to `main` / `origin/main` is never allowed without explicit
   per-task approval. Pulling `--rebase` to integrate is fine; force-pushing
   is not.
