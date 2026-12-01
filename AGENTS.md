@@ -599,14 +599,22 @@ fails, fix the underlying issue; do not just remove the check.
   concerns that should block a push, call them out in the final message
   and leave the work either uncommitted or on a scratch branch — do not
   quietly ship half-done work.
-- Branch discipline:
-  - If the repo has any branch other than `main` (release branches, feature
-    branches, protected `develop`, a `gh-pages`, etc.), work on a feature
-    branch and open a PR; do not commit directly to `main` / `origin/main`.
-  - If `main` is the **only** branch **and** the repo has GitHub Actions
-    wired up (i.e. CI is the review gate), committing to `main` directly
-    is fine. Pushing still follows the commit-without-push default above —
-    the owner decides when `main` moves forward on the remote.
+- **Personal projects: use the existing `main` when it is unprotected.** AI
+  agents must not create feature, fix, docs, topic, scratch, or PR branches
+  for an unprotected `main`; commit and push verified work directly there.
+  A new branch is human-created by default.
+- **Protected-main CR exception:** if `main` is protected and a direct commit
+  is rejected, a feature branch may be used only to open the required CR/PR.
+  Keep that exception narrow; do not create a branch merely because another
+  branch exists or because a separate review would be convenient. If the
+  human must create the branch, ask them to do so; never bypass protection.
+- **AGENTS.md repository exception:** the expected retained branches are
+  `main` (plain-text prompts and rules) and `ai-infra-v0` (plugins, dashboard,
+  and infrastructure). Work directly on the appropriate existing branch.
+  Keep shared rules synchronized on both; do not create an integration or
+  feature branch, rename `ai-infra-v0`, or copy this two-branch exception to
+  other personal projects. Deleting stale branches still requires explicit
+  owner approval under §1.5.
 - Force-pushing to `main` / `origin/main` is never allowed without explicit
   per-task approval. Pulling `--rebase` to integrate is fine; force-pushing
   is not.

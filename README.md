@@ -28,6 +28,13 @@ This repository is split across two branches:
 Code changes land on `ai-infra-v0`; plain-text rule changes land on `main` and
 are merged into `ai-infra-v0`.
 
+AI agents work directly on an unprotected `main`; they do not create feature
+branches for convenience. If `main` is protected and direct commit is rejected,
+a feature branch is allowed only for the required CR/PR. This repository retains
+only the existing `main` and `ai-infra-v0` branches for its two roles. Stale
+branches never authorize new branching; branch deletion requires explicit owner
+approval (see `AGENTS.md` §1.5 and §6).
+
 [`ai-platform-design/`](ai-platform-design/README.md) holds the v0 design for a
 self-hosted AI platform (AstrBot, OpenClaw, PCP, Claude Code) with a
 self-evolving, rollback-safe CI/CD loop. It is docs and check-script stubs
