@@ -1103,3 +1103,7 @@ The OpenClaw release helper deploys immutable images, verifies runtime identity
 and channel health, and promotes known-good releases after a soak. Its systemd
 watchdog recovers independently of Jenkins; the dashboard reads a restricted
 status record. Staging rollback, recovery and kill-switch checks passed.
+
+## Session Manager source
+
+The `session-manager` entry point uses the generated PCP module in `lib/pcp-session-manager.mjs`. Edit and test the source in the PCP repository under `adapters/opencode/session-manager/`. The plugin ID, local index, device identity and cursor files are unchanged. A previously installed release continues working offline.
