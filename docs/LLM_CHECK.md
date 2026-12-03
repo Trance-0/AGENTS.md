@@ -784,3 +784,12 @@ bullets specific: filenames, command names, outcomes.
 - Python tests/compilation, Compose validation, whitespace, secret-path and
   modified-file size audits passed. Deployment evidence is stored privately
   under DockerVolumes/agent-dashboard/backups/maintenance-*.
+
+- Jenkins bootstrap build #39 checked out d296f73 on local-docker and passed
+  Python tests, all 79 server tests, smoke, backup, deploy and both health URLs.
+  It removed 14 obsolete dashboard containers and 53 unused image tags. One
+  stopped rollback remains with restart disabled; persistent mounts match.
+- Verified recording files remain, token history is preserved, removed CPA
+  routes return 404, and public assets exactly match the committed source.
+- Stopped conflicting OpenClaw rollbacks, restored the designated gateway to
+  healthy, and removed four older copies while retaining one stopped recovery.
