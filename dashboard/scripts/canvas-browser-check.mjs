@@ -207,7 +207,7 @@ try {
   await page.locator("#canvas-config-save").click();
   await page.waitForFunction(() => /Configuration saved/.test(document.querySelector("#canvas-config + .canvas-status").textContent));
   const settings = (await json(page, "/api/scene/settings")).body;
-  assert.deepEqual([settings.imageAllowlist, settings.defaults.embed.opacity, settings.metricRefresh, settings.defaults.metric.source, settings.embeds], [["https://img.example.com/stream/"], 0.5, { minutes: 10, cpa: true }, "tokens.today", ["/embed/circtime/"]]);
+  assert.deepEqual([settings.imageAllowlist, settings.defaults.embed.opacity, settings.metricRefresh, settings.defaults.metric.source, settings.embeds], [["https://img.example.com/stream/"], 0.5, { minutes: 10, cpa: false }, "tokens.today", ["/embed/circtime/"]]);
   assert.match(await page.evaluate(() => fetch("/").then(response => response.headers.get("content-security-policy"))), /img-src 'self' data: https:\/\/img\.example\.com;/);
   // Disabling the embed page asks first; cancelling keeps it.
   await page.locator("#canvas-embed-embed-circtime").uncheck();

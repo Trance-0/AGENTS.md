@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { generateKeyPairSync, sign, randomBytes } from "node:crypto";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
@@ -98,11 +98,9 @@ test("OIDC sessions, group authorization, mutation tokens, and HTTPS cookies", {
       await writeFile(path.join(embedDir, "uptime-latest.json"), JSON.stringify({ checks: [{ id: "openclaw-gateway", status: "up" }] }));
       await writeFile(path.join(embedDir, "uptime-history.json"), JSON.stringify({ samples: Array.from({ length: 2000 }, (_, i) => ({ t: i, status: "up" })) }));
     }
-    const metricsKeyFile = path.join(dir, "metrics-key");
-    await writeFile(metricsKeyFile, randomBytes(32), { mode: 0o400 });
     const usageDir = path.join(dir, "usage-logs");
     for (const [provider, model] of [["cpa", "claude-test"], ["openai", "gpt-test"]]) writeUsage(usageDir, { runId: provider, provider, model, usage: { input: 1000, output: 500, cacheRead: 200, cacheWrite: 100 }, lastAssistant: { timestamp: Date.now() } }, { agentId: "main" });
-    child = spawn(process.execPath, ["server/index.js"], { cwd: dir, env: { ...process.env, NODE_ENV: "test", HOST: "127.0.0.1", PORT: String(port), OIDC_ISSUER: issuer, OIDC_CLIENT_ID: "test-dashboard", OIDC_CLIENT_SECRET: "test-client-secret", OIDC_REDIRECT_URI: "https://live.example.test/auth/callback", OIDC_REQUIRED_GROUP: "trance-0/app-agent", SESSION_SECRET: "test-session-secret", DASHBOARD_TOKEN: "test-mutation-token", OPENCLAW_ENDPOINT: issuer, OPENCLAW_TOKEN: "test-gateway-token", OPENCLAW_STREAM_TOKEN: "test-stream-token", CIRCTIME_EMBED_DIR: embedDir, ASTRBOT_ENDPOINT: issuer, JENKINS_ENDPOINT: issuer, OPENCLAW_CONFIG_FILE: configFile, OPENCLAW_OPENCODE_CONFIG_FILE: path.join(codingDir, "coding-model-policy.json"), METRICS_ENCRYPTION_KEY_FILE: metricsKeyFile, OPENCLAW_ACTIVITY_DIR: usageDir } });
+    child = spawn(process.execPath, ["server/index.js"], { cwd: dir, env: { ...process.env, NODE_ENV: "test", HOST: "127.0.0.1", PORT: String(port), OIDC_ISSUER: issuer, OIDC_CLIENT_ID: "test-dashboard", OIDC_CLIENT_SECRET: "test-client-secret", OIDC_REDIRECT_URI: "https://live.example.test/auth/callback", OIDC_REQUIRED_GROUP: "trance-0/app-agent", SESSION_SECRET: "test-session-secret", DASHBOARD_TOKEN: "test-mutation-token", OPENCLAW_ENDPOINT: issuer, OPENCLAW_TOKEN: "test-gateway-token", OPENCLAW_STREAM_TOKEN: "test-stream-token", CIRCTIME_EMBED_DIR: embedDir, ASTRBOT_ENDPOINT: issuer, JENKINS_ENDPOINT: issuer, OPENCLAW_CONFIG_FILE: configFile, OPENCLAW_OPENCODE_CONFIG_FILE: path.join(codingDir, "coding-model-policy.json"), OPENCLAW_ACTIVITY_DIR: usageDir } });
     child.stdout.on("data", chunk => { output += chunk; });
     child.stderr.on("data", chunk => { output += chunk; });
     const base = `http://127.0.0.1:${port}`;
@@ -113,7 +111,7 @@ test("OIDC sessions, group authorization, mutation tokens, and HTTPS cookies", {
       await new Promise(resolve => setTimeout(resolve, 50));
     }
     assert.ok(ready, output);
-    for (const route of ["/api/panels", "/api/uptime", "/api/panels/openclaw/data", "/api/admin/recordings", "/api/admin/openclaw-config", "/api/admin/opencode-config", "/api/admin/opencode-providers", "/api/admin/openclaw-tasks", "/api/admin/metrics/usage", "/api/admin/metrics/cpa", "/api/panels/usage-metrics/data"]) assert.equal((await request(route)).status, 401);
+    for (const route of ["/api/panels", "/api/uptime", "/api/panels/openclaw/data", "/api/admin/recordings", "/api/admin/openclaw-config", "/api/admin/opencode-config", "/api/admin/opencode-providers", "/api/admin/openclaw-tasks", "/api/admin/metrics/usage", "/api/panels/usage-metrics/data"]) assert.equal((await request(route)).status, 401);
     assert.equal((await request("/api/admin/openclaw-config", { method: "PUT", headers: { "x-dashboard-request": "1", "content-type": "application/json" }, body: "{}" })).status, 401);
     assert.equal((await request("/api/panels/openclaw/toggle", { method: "POST", headers: { authorization: "Bearer test-mutation-token" } })).status, 401);
     assert.equal((await request("/auth/callback?code=unsolicited&state=unsolicited")).status, 400);
@@ -142,7 +140,7 @@ test("OIDC sessions, group authorization, mutation tokens, and HTTPS cookies", {
     const viewerHeaders = { cookie: viewerCallback.headers.get("set-cookie").split(";")[0], authorization: "Bearer test-mutation-token" };
     assert.equal((await request("/api/panels/settings/toggle", { method: "POST", headers: viewerHeaders })).status, 403);
     assert.equal((await request("/api/admin/openclaw-config", { headers: viewerHeaders })).status, 403, "viewers cannot read the OpenClaw config");
-    for (const url of ["/api/admin/opencode-config", "/api/admin/opencode-providers", "/api/admin/openclaw-tasks", "/api/admin/metrics/usage", "/api/admin/metrics/cpa", "/api/panels/usage-metrics/data", "/api/panels/cpa-quota/data"]) assert.equal((await request(url, { headers: viewerHeaders })).status, 403);
+    for (const url of ["/api/admin/opencode-config", "/api/admin/opencode-providers", "/api/admin/openclaw-tasks", "/api/admin/metrics/usage", "/api/panels/usage-metrics/data"]) assert.equal((await request(url, { headers: viewerHeaders })).status, 403);
     const viewerPanels = (await (await request("/api/panels", { headers: viewerHeaders })).json()).panels;
     assert.ok(!viewerPanels.some(panel => ["cpa-quota", "usage-metrics", "openclaw-config", "openclaw-coding"].includes(panel.id)), "admin-only panels stay out of the viewer menu");
     assert.ok(["astrbot", "build-status", "openclaw", "settings"].every(id => viewerPanels.some(panel => panel.id === id)));
@@ -211,10 +209,10 @@ test("OIDC sessions, group authorization, mutation tokens, and HTTPS cookies", {
     assert.equal((await (await request("/api/scene/layout", { headers })).json()).layout.builtin, true);
     const adminPanels = (await (await request("/api/panels", { headers })).json()).panels;
     assert.ok(adminPanels.some(panel => panel.id === "usage-metrics"));
-    assert.ok(adminPanels.some(panel => panel.id === "cpa-quota"));
+    assert.ok(!adminPanels.some(panel => ["cpa-quota", "subscription"].includes(panel.id)));
     const adminMenu = await (await request("/api/panels", { headers })).json();
     assert.deepEqual(adminMenu.groups.map(group => group.id), ["live", "openclaw", "usage", "adapters", "canvas", "builds", "settings"]);
-    assert.deepEqual(adminPanels.filter(panel => panel.group === "usage").flatMap(panel => panel.tabs.map(tab => tab.title)), ["Summary", "CPA quota", "Subscriptions", "Token metrics"]);
+    assert.deepEqual(adminPanels.filter(panel => panel.group === "usage").flatMap(panel => panel.tabs.map(tab => tab.title)), ["Summary", "Token metrics"]);
     assert.deepEqual(adminPanels.filter(panel => panel.group === "openclaw").flatMap(panel => panel.tabs.map(tab => tab.title)), ["Status", "Chat agent settings", "Scheduled tasks", "Coding agent settings"]);
     const codingView = await (await request("/api/admin/opencode-config", { headers })).json();
     assert.equal(codingView.config.chain[0].model, "cpa/claude-opus-5-5-high");
@@ -223,28 +221,18 @@ test("OIDC sessions, group authorization, mutation tokens, and HTTPS cookies", {
     assert.equal(providersView.config.provider.cpa.options.apiKey, "__dashboard_redacted__");
     const summary = await (await request("/api/admin/metrics/summary", { headers })).json();
     assert.equal(summary.tokens.week, 3600);
-    assert.deepEqual(summary.codex.fiveHour, { remainingPercent: null, resetAt: null, accounts: 0, total: 0 });
+    assert.equal(summary.codex, undefined);
     const metrics = await (await request("/api/admin/metrics/usage", { headers })).json();
     assert.equal(metrics.summary.tokens, 3600);
     assert.equal(metrics.summary.unpriced, 2);
-    const credential = { endpoint: "https://quota.example", key: "PRIVATE-METRICS-KEY" };
-    assert.equal((await request("/api/admin/metrics/cpa", { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(credential) })).status, 403);
-    assert.equal((await request("/api/admin/metrics/cpa", { method: "PUT", headers: { ...mutation, ...viewerHeaders }, body: JSON.stringify(credential) })).status, 403);
-    const savedCredential = await request("/api/admin/metrics/cpa", { method: "PUT", headers: mutation, body: JSON.stringify(credential) });
-    assert.equal(savedCredential.status, 200);
-    assert.ok(!(await savedCredential.text()).includes(credential.key));
-    assert.ok(!(await readFile(path.join(dir, ".data/metrics/cpa-credential.enc.json"), "utf8")).includes(credential.key));
-    const secretView = await request("/api/admin/metrics/cpa", { headers });
-    assert.equal(secretView.headers.get("cache-control"), "no-store");
-    assert.ok(!(await secretView.text()).includes(credential.key));
-    assert.equal((await request("/api/admin/metrics/cpa", { method: "PUT", headers: mutation, body: JSON.stringify({ endpoint: "https://changed.example", key: "" }) })).status, 400, "changing endpoint cannot silently forward the old key");
+    for (const route of ["/api/admin/metrics/cpa", "/api/admin/metrics/cpa/refresh", "/api/admin/subscription"]) {
+      for (const method of ["GET", "PUT", "POST", "DELETE"]) assert.equal((await request(route, { method, headers: mutation })).status, 404);
+    }
     const price = { route: "cpa", model: "claude-test", input: 3, output: 15, cacheRead: .3, cacheWrite: 3.75 };
     assert.equal((await request("/api/admin/metrics/pricing", { method: "PUT", headers: { ...mutation, origin: "https://attacker.invalid" }, body: JSON.stringify(price) })).status, 403);
     assert.equal((await request("/api/admin/metrics/pricing", { method: "PUT", headers: mutation, body: JSON.stringify(price) })).status, 200);
     const priced = await (await request("/api/admin/metrics/usage?route=cpa", { headers })).json();
     assert.equal(priced.summary.costUsd, .010935);
-    assert.equal((await request("/api/admin/metrics/cpa", { method: "DELETE", headers: mutation })).status, 200);
-    assert.equal((await request("/api/admin/metrics/cpa/refresh", { method: "POST", headers: mutation, body: "{}" })).status, 409);
     const configView = await (await request("/api/admin/openclaw-config", { headers })).json();
     assert.equal(configView.config.channels.telegram.botToken, "__dashboard_redacted__");
     assert.ok(!JSON.stringify(configView).includes("literal-telegram-secret"));
@@ -311,6 +299,12 @@ test("OIDC sessions, group authorization, mutation tokens, and HTTPS cookies", {
       const canvasCheck = spawn(process.execPath, [path.join(root, "scripts/canvas-browser-check.mjs")], { env: { ...process.env, DASHBOARD_TEST_URL: base, DASHBOARD_TEST_COOKIE: headers.cookie, DASHBOARD_VIEWER_COOKIE: viewerHeaders.cookie }, stdio: "inherit" });
       const [canvasCode] = await once(canvasCheck, "exit");
       assert.equal(canvasCode, 0);
+    }
+    if (process.env.DASHBOARD_METRICS_BROWSER_CHECK === "1") {
+      for (const script of ["metrics-browser-check.mjs", "pages-browser-check.mjs"]) {
+        const check = spawn(process.execPath, [path.join(root, "scripts", script)], { env: { ...process.env, DASHBOARD_TEST_URL: base, DASHBOARD_TEST_COOKIE: headers.cookie, DASHBOARD_VIEWER_COOKIE: viewerHeaders.cookie }, stdio: "inherit" });
+        const [code] = await once(check, "exit"); assert.equal(code, 0);
+      }
     }
     if (process.env.DASHBOARD_CANVAS_ONLY_CHECK === "1") {
       const check = spawn(process.execPath, [path.join(root, "scripts/canvas-browser-check.mjs")], { env: { ...process.env, DASHBOARD_TEST_URL: base, DASHBOARD_TEST_COOKIE: headers.cookie, DASHBOARD_VIEWER_COOKIE: viewerHeaders.cookie }, stdio: "inherit" });

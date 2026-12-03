@@ -65,15 +65,11 @@ try {
   const admin = await context(process.env.DASHBOARD_TEST_COOKIE);
   const page = await open(admin, "/#usage/usage-metrics");
   await page.waitForSelector('[data-tab="usage-metrics"][aria-selected="true"]');
-  assert.deepEqual(await tabs(page), [["Summary", "false"], ["CPA quota", "false"], ["Token metrics", "true"]], "deep link opens the requested tab");
+  assert.deepEqual(await tabs(page), [["Summary", "false"], ["Token metrics", "true"]], "deep link opens the requested tab");
   const usageIcons = await page.evaluate(() => [...document.querySelectorAll("#sidebar .nav-item svg")].map(svg => svg.innerHTML));
   assert.equal(new Set(usageIcons).size, usageIcons.length, "group icons are distinct");
-  await page.goto("/#cpa-quota");
-  await page.waitForSelector('[data-tab="cpa-quota"][aria-selected="true"]');
-  assert.equal(new URL(page.url()).hash, "#usage/cpa-quota", "legacy panel links resolve to their group tab");
   await page.locator('[data-tab="usage-summary"]').click();
-  await page.waitForSelector('.summary-quota[data-window="week"]');
-  assert.match(await page.locator(".summary-view").innerText(), /5-hour window[\s\S]*Unknown[\s\S]*0 of 0 accounts/i);
+  await page.waitForSelector('.summary-tokens .card');
   assert.match(await page.locator(".summary-tokens").innerText(), /3\.6K/);
   await page.screenshot({ path: `${shots}/pages-usage-summary-dark.png`, fullPage: true });
   await page.locator('[data-view="openclaw"]').click();
@@ -99,7 +95,7 @@ try {
   assert.equal(await page.locator("#setting-speed").inputValue(), "1.5");
   await page.locator("#setting-speed").selectOption("1");
   const switches = await page.evaluate(() => [...document.querySelectorAll("#panel-switches [data-panel]")].map(row => row.dataset.panel));
-  assert.deepEqual([...switches].sort(), ["adapter-settings", "astrbot", "build-status", "canvas-settings", "cpa-quota", "live-stream", "openclaw", "openclaw-coding", "openclaw-config", "settings", "usage-metrics", "usage-summary"]);
+  assert.deepEqual([...switches].sort(), ["adapter-settings", "astrbot", "build-status", "canvas-settings", "live-stream", "openclaw", "openclaw-coding", "openclaw-config", "settings", "usage-metrics", "usage-summary"]);
   assert.equal(await page.locator("#panel-switch-live-stream").isDisabled(), true, "the player cannot be switched off");
   await page.screenshot({ path: `${shots}/pages-settings-admin-dark.png`, fullPage: true });
   const toggled = page.waitForResponse(response => response.url().endsWith("/api/panels/astrbot/toggle"));
@@ -122,7 +118,7 @@ try {
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${shots}/pages-settings-mobile-dark.png`, fullPage: true });
   await page.goto("/#usage/usage-summary");
-  await page.waitForSelector('.summary-quota[data-window="week"]');
+  await page.waitForSelector('.summary-tokens .card');
   assert.ok(await noOverflow(page), "usage tabs fit a 390 px screen");
   await page.screenshot({ path: `${shots}/pages-usage-mobile-dark.png`, fullPage: true });
   await page.evaluate(() => globalThis.dashboardTheme.set("system"));

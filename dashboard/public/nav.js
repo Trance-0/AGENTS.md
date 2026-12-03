@@ -7,12 +7,11 @@ import { renderAdapters } from '/adapters.js';
 // Each group is one page; each tab belongs to exactly one panel, so the
 // per-panel soft toggle, admin-only gate, and data routes stay unchanged.
 import { $, api, el, esc } from "/api.js";
-import { renderUsage, renderQuota } from "/metrics.js";
+import { renderUsage } from "/metrics.js";
 import { renderScheduledTasks } from "/scheduled-tasks.js";
 import { renderConfigEditor } from "/config-editor.js";
 import { renderCodingEditor } from "/coding-editor.js";
 import { renderSummary } from "/usage-summary.js";
-import { renderSubscription } from "/subscription.js";
 import { renderSettings } from "/settings-page.js";
 import { canvasSettingsSection } from "/scene/canvas-settings.js";
 
@@ -32,7 +31,7 @@ export const ICONS = {
 
 const GROUP_BLURBS = {
   openclaw: "Manage your assistants, model providers, settings, and scheduled tasks.",
-  usage: "Codex quota, token usage, and Bark push subscriptions. The summary pools accounts; the CPA tab keeps them separate.",
+  usage: "Token usage and estimated costs by route and model.",
   adapters: "Chat-platform adapters that relay into OpenClaw.",
   builds: "Pipeline build status and last-known-good tag.",
   settings: "Preferences for this browser, and dashboard administration.",
@@ -278,8 +277,6 @@ const TAB_RENDERERS = {
   "openclaw-tasks": { cards: false, render: pane => renderScheduledTasks(pane) },
   "openclaw-config": { cards: false, render: (pane, { state }) => renderConfigEditor(pane, !!state.user?.isAdmin) },
   "usage-summary": { cards: false, render: (pane, { api: apiFn }) => renderSummary(pane, apiFn) },
-  "cpa-quota": { cards: false, render: (pane, { api: apiFn }) => renderQuota(pane, apiFn) },
-  subscription: { cards: false, render: (pane, { api: apiFn }) => renderSubscription(pane, apiFn) },
   "usage-metrics": { cards: false, render: (pane, { api: apiFn }) => renderUsage(pane, apiFn) },
   settings: { cards: false, render: (pane, { state, ctx }) => renderSettings(pane, { state, setPanelEnabled: ctx.setPanelEnabled, onPanelsChanged: ctx.renderSidebar }) },
 };

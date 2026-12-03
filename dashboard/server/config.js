@@ -18,7 +18,6 @@ export const config = {
   port: Number(process.env.PORT || 14141),
   dashboardToken: process.env.DASHBOARD_TOKEN || "",
   sessionSecret: required("SESSION_SECRET"),
-  metricsKeyFile: process.env.METRICS_ENCRYPTION_KEY_FILE || "",
   metricsDir: process.env.METRICS_DATA_DIR || "",
   // Static circtime uptime-radar build, mounted read-only and served at
   // /embed/circtime/ for the scene embed widget. Empty: the route is off (404).

@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:8081/")
-    parser.add_argument("--branch", default="main")
+    parser.add_argument("--branch", default="ai-infra-v0")
     args = parser.parse_args()
     username = os.environ.get("JENKINS_USER", "admin")
     password = os.environ["JENKINS_PASSWORD"]
@@ -41,6 +41,10 @@ def main():
     ET.SubElement(root, "description").text = "GitHub push → remote checkout → versioned image and tests → state backup → dashboard deployment. Runtime secrets stay private on local-docker."
     ET.SubElement(root, "keepDependencies").text = "false"
     props = ET.SubElement(root, "properties")
+    retention = ET.SubElement(props, "jenkins.model.BuildDiscarderProperty")
+    rotator = ET.SubElement(retention, "strategy", {"class": "hudson.tasks.LogRotator"})
+    for key, value in [("daysToKeep", "-1"), ("numToKeep", "10"), ("artifactDaysToKeep", "-1"), ("artifactNumToKeep", "2")]:
+        ET.SubElement(rotator, key).text = value
     trigger_property = ET.SubElement(props, "org.jenkinsci.plugins.workflow.job.properties.PipelineTriggersJobProperty")
     trigger = ET.SubElement(ET.SubElement(trigger_property, "triggers"), "com.cloudbees.jenkins.GitHubPushTrigger", {"plugin": "github"})
     ET.SubElement(trigger, "spec")

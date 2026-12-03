@@ -769,3 +769,18 @@ bullets specific: filenames, command names, outcomes.
   the Subscriptions panel. A throwaway instance boots cleanly on port 14145 and
   `/api/admin/subscription` returns 401 (route mounted), not 404.
 
+
+## 2026-12-03 — CPA removal and Jenkins deployment cleanup
+
+- Root causes: Jenkins job still targeted main after the infrastructure branch
+  split; deploy.py retained every previous container with its restart policy.
+- Removed CPA quota UI/API/polling and subscription alarms. Preserved token
+  metrics, historical recording schemas, private keys and persistent data.
+- Added health-gated scoped cleanup, one stopped rollback, and Jenkins limits
+  of ten builds/two artifact sets. Tests cover cleanup refusal and scope.
+- Node 22 server tests passed (79); targeted metrics/navigation and Canvas
+  Chromium checks passed. The broader playback check encountered its existing
+  hover-preview timing assertion before reaching the affected tests.
+- Python tests/compilation, Compose validation, whitespace, secret-path and
+  modified-file size audits passed. Deployment evidence is stored privately
+  under DockerVolumes/agent-dashboard/backups/maintenance-*.

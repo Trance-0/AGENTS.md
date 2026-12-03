@@ -60,16 +60,16 @@ each of its tabs, or from **Settings → Panels**, which lists every panel.
 Non-browser automation may instead send the `DASHBOARD_TOKEN`
 bearer with an admin session; a present but wrong bearer is rejected (401),
 never treated as the header path. Disabled and admin-only panels (Usage
-summary, CPA quota, OpenClaw usage, OpenClaw config) are not shown to members,
+summary, OpenClaw usage, OpenClaw config) are not shown to members,
 and a sidebar group is listed only when it has a panel the viewer can see;
 guests see only Live. These permissions grant no Casdoor-wide administrative rights.
 
 The sidebar has six groups, each one page with tabs: **Live** (the player),
-**OpenClaw** (Status, Backends, Config), **Usage** (Summary, CPA quota, Token
+**OpenClaw** (Status, Backends, Config), **Usage** (Summary, Token
 metrics), **Adapters** (AstrBot), **Builds**, and **Settings**. Panels declare
 `group`, `order`, and `tabs` in the registry (`server/registry.js`); the
 existing panel IDs, soft toggles, and data routes are unchanged. Pages are
-linkable as `#group/tab` (for example `#usage/cpa-quota`); old `#panel-id`
+linkable as `#group/tab` (for example `#usage/usage-metrics`); old `#panel-id`
 links open the panel's group. Existing sessions must sign out
 and back in to acquire changed memberships.
 
@@ -266,7 +266,7 @@ volume, the container layer, or the repository working tree.
 | Host path (under `DockerVolumes/`) | Container path | Owner, mode | Contents |
 |---|---|---|---|
 | `agent-dashboard/state/` | `/app/data` (rw) | 1000:1000, 700 | recordings, scenes, panel state, `openclaw-config-backups/`, activity cursor |
-| `agent-dashboard/metrics/` | `/app/metrics` (rw) | 1000:1000, 700 | `metrics.sqlite` (+WAL), encrypted CPA credential |
+| `agent-dashboard/metrics/` | `/app/metrics` (rw) | 1000:1000, 700 | `metrics.sqlite` (+WAL), preserved legacy encrypted files |
 | `agent-dashboard/secrets/deploy.env` | env file (not mounted) | 1000:1000, 600 | all runtime config and secrets |
 | `agent-dashboard/secrets/metrics-encryption.key` | `/run/secrets/metrics-encryption.key` (ro) | 1000:1000, 400 | metrics master key |
 | `agent-dashboard/backups/<UTC stamp>/` | not mounted | root, 700 | per-deploy `data.tar`, `metrics.tar`, replaced plugin |
@@ -684,42 +684,40 @@ credentials now live in `/home/node/.openclaw/credentials/git-credentials`
 `TOOLS.md`/`AGENTS.md` (injected into the system prompt) tell the agent where
 they are and how to test them before asking for a token.
 
-## Admin usage and quota metrics
+## Admin usage metrics
 
-The **Usage** group (Summary, CPA quota, Token metrics) is shown to
-administrators only. Usage collection works while no public stream is running. Enter the CPA
-remote dashboard management key in its panel after deployment, then select
-**Refresh quota**. Enter route/model rates under **OpenClaw usage → Model
-prices** when OpenClaw does not have known rates. The price view labels unknown
-costs instead of presenting them as free.
+The administrator-only Usage group has Summary and Token metrics. Collection
+continues without an active stream. Set known route/model rates in Token
+metrics; missing prices remain unpriced. CPA monitoring, its management API,
+and Bark quota/reset subscriptions were removed in 0.4.3.
 
-Jenkins prepares two persistent resources beside `secrets/deploy.env`:
+`metrics/metrics.sqlite` and its WAL live in the existing host bind at
+`/app/metrics`. Deployments archive metrics alongside recordings. Existing
+private encrypted credentials and their separately stored key remain intact
+for recovery; they are no longer read by the application. Never replace keys
+or delete persistent storage as part of container cleanup.
 
-- `secrets/metrics-encryption.key`: 32 random bytes, UID/GID 1000, mode 0400.
-  The existing key is preserved on every deployment. It is mounted read-only
-  at `/run/secrets/metrics-encryption.key` in the dashboard only.
-- `metrics/`: UID/GID 1000, mode 0700. This host-backed directory contains
-  `metrics.sqlite` (including WAL files while running) and the encrypted CPA
-  credential. It mounts at `/app/metrics` and survives container/volume removal.
+See the [metrics guide](../development/dashboard-metrics.md) for accounting
+limits, historical recording behavior, and verification.
 
-The associated variables are `METRICS_ENCRYPTION_KEY_FILE` and
-`METRICS_DATA_DIR`. For Compose, prepare the resources first and set
-`METRICS_KEY_HOST_FILE` and `METRICS_DATA_HOST_DIR` if their default host paths
-are unsuitable. For local development, use a private 32-byte file generated
-with `openssl rand -out <private-key-file> 32`, set mode 0400, and point
-`METRICS_ENCRYPTION_KEY_FILE` to it. Never commit or print its contents.
+## Jenkins retention (0.4.3)
 
-Deployment stops dashboard writes and archives the metrics directory alongside
-recording backups. Back up the master key separately in your private secret
-backup: ciphertext cannot be restored without the original key. Do not replace
-an existing key to fix a decryption error. Restoring a metrics snapshot requires
-its SQLite files and encrypted credential, plus the matching separate key.
-OpenClaw retains read-only access to its existing config, and the dashboard
-retains read-only access to shared activity/usage logs.
+The `agent-dashboard` Pipeline-from-SCM job uses `ai-infra-v0` and
+`dashboard/Jenkinsfile` on `local-docker`. The job must not target `main`, which
+contains plain-text rules and no dashboard Jenkinsfile. The configuration
+helper defaults to the infrastructure branch and installs build retention.
 
-The [metrics design and reference notes](../development/dashboard-metrics.md)
-identify the CC Switch visualization/storage sources and explain accounting
-limits and tests.
+Jenkins keeps ten build records and two artifact sets. Every completed run
+removes its own test/smoke containers and calls `scripts/cleanup.py --apply`.
+After container-local and public health checks, deployment retains one stopped
+rollback with restart disabled and removes older dashboard containers and
+unreferenced dashboard images. Cleanup refuses deletion without exactly one
+healthy running dashboard. It never prunes host-wide Docker resources, volumes,
+state, secrets, or backups. Preview with `python3 dashboard/scripts/cleanup.py`.
+
+The deploy helper also discovers stopped deployments for backup/recovery, and
+checks the new container's own Docker health before accepting HTTP probes.
+This prevents another process on the same port from producing a false success.
 
 ## Stream scenes and widgets (0.2.0)
 
@@ -794,8 +792,7 @@ it calls requires the admin session plus the same-origin
   widget uses asks first; such widgets drop out of the layout, and re-enabling
   before the next save brings them back); embed defaults (attachment, opacity,
   theme); metric defaults (source, colour) and refresh (every 2, 5, 10, 15,
-  30, or 60 minutes while a metric widget is live; CPA upstream refresh on or
-  off); avatar and cat mirroring; which widgets the built-in layout includes.
+  30, or 60 minutes while a metric widget is live); avatar and cat mirroring; which widgets the built-in layout includes.
   Defaults apply to widgets created without those props, by any editor.
 
 ### Embed widget (circtime)

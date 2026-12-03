@@ -25,12 +25,8 @@ import { createGatewayClient } from "./openclaw-gateway.js";
 import { OpenClawTasks, mountOpenClawTasks, TASK_ROUTE } from "./openclaw-tasks.js";
 import { noteRelayActivity } from "./relay-status.js";
 import { MetricsStore } from "./metrics/store.js";
-import { SecretStore } from "./metrics/secrets.js";
 import { watchUsage } from "./metrics/reader.js";
 import { mountMetrics } from "./metrics/routes.js";
-import { SubscriptionStore } from "./metrics/subscriptions.js";
-import { SubscriptionMonitor } from "./metrics/subscription-monitor.js";
-import { mountSubscriptions } from "./subscription-routes.js";
 import { SceneStore } from "./scene/store.js";
 import { SceneService } from "./scene/service.js";
 import { MetricsBridge } from "./scene/bridge.js";
@@ -75,7 +71,6 @@ await initOidc();
 const broadcast = new BroadcastStore(path.join(config.dataDir, "recordings"));
 const metricsDirectory = config.metricsDir || path.join(config.dataDir, "metrics");
 const metrics = new MetricsStore(metricsDirectory);
-const metricsSecrets = new SecretStore(metricsDirectory, config.metricsKeyFile);
 if (config.openclaw.activityDir) watchUsage(config.openclaw.activityDir, metrics, msg => emit({ source: "dashboard", level: "warn", msg }));
 if (config.openclaw.activityDir) {
   let activityRecordingId = broadcast.active?.id;
@@ -175,17 +170,9 @@ function requireCsrf(req, res, next) {
 }
 
 app.get("/auth/avatar", requireAuth, serveAvatar);
-// The metrics routes own the shared CPA quota refresher the usage line reuses.
-const quota = mountMetrics(app, { store: metrics, secrets: metricsSecrets, requireAuth, requireAdmin, requireCsrf, isEnabled });
-// Subscriptions push Bark alarms on top of the same quota snapshot; their
-// five-minute monitor shares the single-flight refresher, so a push never
-// triggers a second upstream quota poll.
-const subscriptions = new SubscriptionStore(metricsDirectory, config.metricsKeyFile);
-const subscriptionMonitor = new SubscriptionMonitor({ subscriptions, quota, secrets: metricsSecrets, isEnabled, emit });
-mountSubscriptions(app, { subscriptions, quota, monitor: subscriptionMonitor, requireAuth, requireAdmin, requireCsrf, isEnabled });
-subscriptionMonitor.start();
+mountMetrics(app, { store: metrics, requireAuth, requireAdmin, requireCsrf, isEnabled });
 const control = new StreamControl({ broadcast, emit });
-const usageLine = new UsageLine({ broadcast, metrics, quota, secrets: metricsSecrets, isEnabled, emit });
+const usageLine = new UsageLine({ broadcast, metrics, emit });
 mountBroadcast(app, broadcast, { requireAuth, requireAdmin, requireCsrf, control, usageLine, emit });
 mountOpenClaw(app, broadcast, { control, usageLine });
 const configStore = config.openclaw.configFile
@@ -207,7 +194,7 @@ const gatewayClient = createGatewayClient({ ...config.openclaw, identityFile: pa
 mountOpenClawTasks(app, new OpenClawTasks(gatewayClient), { requireAuth, requireAdmin, requireCsrf, isEnabled });
 mountAvatars(app, avatars, { requireAuth, requireAdmin, requireCsrf, isEnabled });
 mountScene(app, { avatars, scene, store: sceneStore, streamToken: config.openclaw.streamToken, requireCsrfOrToken, control });
-new MetricsBridge({ scene, broadcast, metrics, quota, secrets: metricsSecrets, isEnabled, emit, settings: () => sceneStore.settings() }).start();
+new MetricsBridge({ scene, broadcast, metrics, emit, settings: () => sceneStore.settings() }).start();
 
 function requireToken(req, res, next) {
   if (!hasDashboardToken) {

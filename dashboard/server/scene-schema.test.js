@@ -144,10 +144,10 @@ test("widgets can be hidden without changing the shape of visible widgets", () =
 
 test("scene settings validate and merge; defaults fill new widgets", () => {
   const base = defaultSettings();
-  assert.deepEqual(base.defaults, { metric: { source: "cpa.codex.5h", color: "snow" }, avatar: { mirror: false, pack: "witch", state: "auto", blinkInterval: 4.2, blinkDuration: 0.16 }, cat: { mirror: false }, embed: { attach: "log", opacity: 0.3, theme: "system", monochrome: false } });
-  assert.deepEqual(base.metricRefresh, { minutes: 5, cpa: true });
+  assert.deepEqual(base.defaults, { metric: { source: "tokens.today", color: "snow" }, avatar: { mirror: false, pack: "witch", state: "auto", blinkInterval: 4.2, blinkDuration: 0.16 }, cat: { mirror: false }, embed: { attach: "log", opacity: 0.3, theme: "system", monochrome: false } });
+  assert.deepEqual(base.metricRefresh, { minutes: 5, cpa: false });
   const next = normalizeSettings({ defaults: { embed: { opacity: 0.5 }, metric: { source: "tokens.7d" } }, metricRefresh: { minutes: 10 } }, base);
-  assert.deepEqual([next.defaults.embed, next.defaults.metric.source, next.metricRefresh], [{ attach: "log", opacity: 0.5, theme: "system", monochrome: false }, "tokens.7d", { minutes: 10, cpa: true }]);
+  assert.deepEqual([next.defaults.embed, next.defaults.metric.source, next.metricRefresh], [{ attach: "log", opacity: 0.5, theme: "system", monochrome: false }, "tokens.7d", { minutes: 10, cpa: false }]);
   const kept = normalizeSettings({ imageAllowlist: ["https://img.example.com/a"] }, next);
   assert.deepEqual([kept.imageAllowlist, kept.defaults.embed.opacity, kept.metricRefresh.minutes], [["https://img.example.com/a/"], 0.5, 10], "missing keys keep their current values");
   for (const [input, pattern] of [
@@ -181,4 +181,10 @@ test("Canvas settings turns the live scene into the draft with the fewest operat
   const ops = liveDiff([a, b, legacy], [{ ...a, hidden: true }, migrated, { ...a, id: "c" }]);
   assert.deepEqual(ops.map(item => `${item.op}:${item.id}`), ["delete:b", "create:c", "update:a", "update:backdrop"]);
   assert.deepEqual(liveDiff([{ ...legacy, props: { ...legacy.props, theme: "system" } }], [{ ...migrated, props: { ...migrated.props } }]), [], "a legacy backdrop that only lacks attach still matches its migrated form");
+});
+
+test("new metric widgets use tokens while historical quota widgets remain readable", () => {
+  const defaults = { metric: { source: "cpa.codex.5h", color: "snow" } };
+  assert.equal(withDefaults({ type: "metric", props: {} }, defaults).props.source, "tokens.today");
+  assert.equal(withDefaults({ type: "metric", props: { source: "cpa.codex.week" } }, defaults).props.source, "cpa.codex.week");
 });

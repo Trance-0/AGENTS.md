@@ -48,25 +48,7 @@ try {
   assert.ok(await page.locator('.metrics-view').evaluate(el => el.getBoundingClientRect().width <= window.innerWidth));
   await page.screenshot({ path: process.env.METRICS_SCREENSHOT || "/tmp/dashboard-metrics-mobile.png", fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.locator('[data-tab="cpa-quota"]').click();
-  await page.waitForFunction(() => document.querySelector('.metrics-status')?.textContent.includes('No management key'));
-  await page.getByLabel("CPA dashboard URL").fill("https://quota.example");
-  await page.getByLabel("Management key").fill("browser-only-test-secret");
-  await page.getByRole("button", { name: "Save connection", exact: true }).click();
-  await page.waitForFunction(() => document.querySelector('.metrics-status')?.textContent.includes('Encrypted credential saved'));
-  assert.equal(await page.getByLabel("Management key").inputValue(), "");
-  await page.route("**/api/admin/metrics/cpa/refresh", route => route.fulfill({ contentType: "application/json", body: JSON.stringify({ snapshot: { updatedAt: Date.now(), note: "Fixture quota windows.", accounts: [{ label: "claude account 1", windows: [{ label: "5 hours", remainingPercent: 72.5, resetsAt: Date.now() + 3600000 }, { label: "7 days", remainingPercent: null, resetsAt: null }] }] } }) }));
-  await page.getByRole("button", { name: "Refresh quota", exact: true }).click();
-  await page.waitForSelector("meter");
-  assert.equal(await page.locator("meter").getAttribute("aria-label"), "claude account 1 5 hours remaining");
-  assert.match(await page.locator(".quota-accounts").innerText(), /72.5% remaining/);
-  assert.match(await page.locator(".quota-accounts").innerText(), /Unknown remaining/);
-  await page.screenshot({ path: "/tmp/dashboard-cpa-quota.png", fullPage: true });
-  await page.reload(); await page.waitForSelector('[data-tab="cpa-quota"][aria-selected="true"]');
-  await page.waitForFunction(() => document.querySelector('.metrics-status')?.textContent.includes('Encrypted credential saved'));
-  assert.ok(!(await page.content()).includes("browser-only-test-secret"));
-  await page.getByRole("button", { name: "Remove saved key", exact: true }).click();
-  await page.waitForFunction(() => document.querySelector('.metrics-status')?.textContent.includes('No management key'));
+  assert.equal(await page.locator('[data-tab="cpa-quota"], [data-tab="subscription"]').count(), 0);
   assert.deepEqual(errors, []);
-  console.info("Metrics Chromium passed: admin-only menu, tokens/prices, route/model filters, trend tooltips, responsive view, encrypted key save/remove.");
+  console.info("Metrics Chromium passed: admin-only menu, tokens/prices, route/model filters, trend tooltips, responsive view, CPA and subscription panels removed.");
 } finally { await browser.close(); }

@@ -1,7 +1,7 @@
 services:
   dashboard:
-    image: agent-dashboard:0.4.2
-    container_name: agent-dashboard-v0.4.2
+    image: agent-dashboard:0.4.3
+    container_name: agent-dashboard-v0.4.3
     build:
       context: .
     network_mode: host
@@ -17,7 +17,6 @@ services:
       OPENCLAW_ACTIVITY_DIR: /var/log/openclaw-activity
       OPENCLAW_CONFIG_FILE: /openclaw-config/openclaw.json
       OPENCLAW_OPENCODE_CONFIG_FILE: /opencode-config/coding-model-policy.json
-      METRICS_ENCRYPTION_KEY_FILE: /run/secrets/metrics-encryption.key
       METRICS_DATA_DIR: /app/metrics
       # Scene embed (circtime uptime radar build, read-only). A missing host
       # directory becomes an empty mount point, which leaves the route off.
@@ -46,12 +45,6 @@ services:
       - type: bind
         source: ${METRICS_DATA_HOST_DIR:-/home/motuariki/Documents/DockerVolumes/agent-dashboard/metrics}
         target: /app/metrics
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${METRICS_KEY_HOST_FILE:-/home/motuariki/Documents/DockerVolumes/agent-dashboard/secrets/metrics-encryption.key}
-        target: /run/secrets/metrics-encryption.key
-        read_only: true
         bind:
           create_host_path: false
       - ${OPENCLAW_ACTIVITY_HOST_DIR:-/home/motuariki/Documents/DockerVolumes/openclaw/activity}:/var/log/openclaw-activity:ro

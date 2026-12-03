@@ -168,7 +168,7 @@ test("OpenClaw scene routes need the stream token and the session that owns the 
   } finally { await f.close(); }
 });
 
-test("metric widgets publish pooled public values once per refresh and keep the last value on failure", async () => {
+test("metric widgets publish local tokens and clear legacy quota without contacting CPA", async () => {
   const f = await fixture();
   try {
     const now = Date.UTC(2026, 10, 5, 12);
@@ -190,9 +190,9 @@ test("metric widgets publish pooled public values once per refresh and keep the 
     await f.call("POST", "/api/scene/widgets", { widget: { type: "metric", x: 0, y: 0.2, w: 0.2, h: 0.1, props: { source: "tokens.today" } } }, f.admin);
     await bridge.running;
     await bridge.cycle();
-    assert.ok(refreshes >= 1, "adding a metric widget immediately checks quota");
+    assert.equal(refreshes, 0, "CPA is never polled");
     const published = f.events().filter(event => event.op === "metrics");
-    assert.deepEqual(fold(f.events()).metrics["cpa.codex.5h"], { remainingPercent: 50, resetAt: now + 3600e3, accounts: 2, total: 2, updatedAt: now - 60000 });
+    assert.deepEqual(fold(f.events()).metrics["cpa.codex.5h"], { remainingPercent: null, resetAt: null, accounts: 0, total: 0, updatedAt: null });
     assert.ok(!JSON.stringify(published).includes("account 1") && !JSON.stringify(published).includes("label"), "no account labels in public events");
     assert.equal(fold(f.events()).metrics["tokens.today"].tokens, 1230000, "token counts are rounded to 3 significant figures");
     const count = published.length;
@@ -201,11 +201,10 @@ test("metric widgets publish pooled public values once per refresh and keep the 
     failNext = true;
     await bridge.cycle();
     assert.equal(f.events().filter(event => event.op === "metrics").length, count, "a failed refresh keeps the last published value");
-    assert.match(f.warnings.at(-1).msg, /^Scene metric kept its last value: dashboard\/scene metrics refresh — remote request timed out/);
     snapshot = { ...snapshot, accounts: [{ ...snapshot.accounts[0], windows: [{ ...snapshot.accounts[0].windows[0], remainingPercent: 0 }] }, { provider: "codex", windows: [] }] };
     failNext = false;
     await bridge.cycle();
-    assert.deepEqual(fold(f.events()).metrics["cpa.codex.5h"], { remainingPercent: 0, resetAt: now + 3600e3, accounts: 1, total: 2, updatedAt: now - 60000 }, "one event per refresh, n of m accounts");
+    assert.deepEqual(fold(f.events()).metrics["cpa.codex.5h"], { remainingPercent: null, resetAt: null, accounts: 0, total: 0, updatedAt: null }, "one event per refresh, n of m accounts");
     assert.deepEqual(metricValues(new Set(["cpa.codex.week"]), { snapshot, cpaEnabled: false, metrics, now }), { "cpa.codex.week": { remainingPercent: null, resetAt: null, accounts: 0, total: 0, updatedAt: null } }, "a disabled CPA panel publishes no quota");
   } finally { await f.close(); }
 });
@@ -319,7 +318,7 @@ test("a saved 0.2.3 layout migrates once: only the default circtime backdrop mov
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("the metric refresh follows Canvas settings: interval and CPA toggle", async () => {
+test("the metric refresh interval follows Canvas settings and legacy CPA toggles are inert", async () => {
   const f = await fixture();
   try {
     let now = Date.UTC(2026, 10, 5, 12);
@@ -335,7 +334,7 @@ test("the metric refresh follows Canvas settings: interval and CPA toggle", asyn
     assert.equal(refreshes, 0, "CPA refresh off: publish the stored snapshot only");
     settings = { metricRefresh: { minutes: 10, cpa: true } };
     await bridge.cycle();
-    assert.ok(refreshes >= 1, "adding a metric widget immediately checks quota");
+    assert.equal(refreshes, 0, "CPA is never polled");
     now += 5 * 60000;
     assert.equal(bridge.due(), false, "10 minutes have not passed");
     now += 5 * 60000;

@@ -11,6 +11,8 @@ import subprocess
 import time
 import urllib.request
 
+from cleanup import cleanup, deployment, inventory
+
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("dashboard-deployment")
@@ -39,6 +41,19 @@ def healthy(url: str, timeout: int = 60) -> bool:
             pass
         log.info("Deployment is waiting: dashboard/health probe — service has not returned HTTP 200 yet.")
         time.sleep(2)
+    return False
+
+
+def container_healthy(container: str, timeout: int = 90) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        state = json.loads(subprocess.check_output(["docker", "inspect", container]))[0]["State"]
+        if not state["Running"]:
+            return False
+        if state.get("Health", {}).get("Status") == "healthy":
+            return True
+        log.info("Deployment is waiting: dashboard/container health — the new container has not passed its health check yet.")
+        time.sleep(3)
     return False
 
 
@@ -128,11 +143,12 @@ def main():
     backups_root = STORAGE_ROOT / "backups"
     backup_dir = backups_root / stamp
     backup_dir.mkdir(parents=True, mode=0o700)
-    candidates = subprocess.check_output(["docker", "ps", "--format", "{{.Names}}"], text=True).splitlines()
-    previous = [name for name in candidates if name.startswith("agent-dashboard-v")]
+    containers = [c for c in inventory() if deployment(c)]
+    previous = [c["Name"].lstrip("/") for c in containers if c["State"]["Running"]]
     if len(previous) > 1:
         raise RuntimeError("Deployment cannot start: dashboard/container discovery — multiple active dashboard containers require review.")
-    old = previous[0] if previous else None
+    latest = max(containers, key=lambda c: c["Created"], default=None)
+    old = previous[0] if previous else latest["Name"].lstrip("/") if latest else None
     old_name = old
     name = f"agent-dashboard-v{version}"
     # Persistent state (recordings, scene layouts, panel state, config-editor
@@ -165,28 +181,14 @@ def main():
         embed_args = ["-e", "CIRCTIME_EMBED_DIR=/embed-src/circtime", "--mount", f"type=bind,src={embed_dir},dst=/embed-src/circtime,readonly"]
     else:
         log.warning("Embed not mounted: dashboard/deployment embeds — circtime build directory has no index.html; deploying with the embed route off.")
-    # Keep the encryption key outside recording/database backups and out of
-    # OpenClaw's mounts. Never regenerate an existing key during deployment.
-    metrics_key = env_file.parent / "metrics-encryption.key"
-    if not metrics_key.exists():
-        descriptor = os.open(metrics_key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(descriptor, "wb") as output:
-            output.write(os.urandom(32))
-            output.flush()
-            os.fsync(output.fileno())
-        os.chown(metrics_key, 1000, 1000)
-        os.chmod(metrics_key, 0o400)
-    if metrics_key.stat().st_size != 32:
-        raise RuntimeError("Deployment cannot start: dashboard/metrics encryption — existing key must contain exactly 32 bytes.")
     metrics_dir = env_file.parent.parent / "metrics"
     if not metrics_dir.exists():
         metrics_dir.mkdir(mode=0o700)
         os.chown(metrics_dir, 1000, 1000)
     secure_private_storage(image, env_file, backups_root)
     run("docker", "run", "--rm", "--entrypoint", "node",
-        "--mount", f"type=bind,src={metrics_key},dst=/run/secrets/metrics-encryption.key,readonly",
         "--mount", f"type=bind,src={metrics_dir},dst=/app/metrics",
-        image, "-e", "const fs=require('node:fs');if(fs.readFileSync('/run/secrets/metrics-encryption.key').length!==32)process.exit(1);fs.accessSync('/app/metrics',fs.constants.R_OK|fs.constants.W_OK)")
+        image, "-e", "const fs=require('node:fs');fs.accessSync('/app/metrics',fs.constants.R_OK|fs.constants.W_OK)")
     created = None
     try:
         if old:
@@ -198,6 +200,7 @@ def main():
                 state_source = f"type=bind,src={state_dir},dst=/data,readonly"
             else:
                 raise RuntimeError("Deployment cannot start: dashboard/storage check — active container does not use the expected state volume or bind directory.")
+            run("docker", "update", "--restart=no", old)
             run("docker", "stop", "--time", "20", old)
             run("docker", "run", "--rm", "--user", "0", "--entrypoint", "tar",
                 "--mount", state_source,
@@ -216,10 +219,8 @@ def main():
             "--env-file", str(env_file), "-e", "HOST=127.0.0.1", "-e", "PORT=14143",
             "-e", "OPENCLAW_ACTIVITY_DIR=/var/log/openclaw-activity",
             "-e", "OPENCLAW_CONFIG_FILE=/openclaw-config/openclaw.json",
-            "-e", "METRICS_ENCRYPTION_KEY_FILE=/run/secrets/metrics-encryption.key",
             "-e", "METRICS_DATA_DIR=/app/metrics",
             "--mount", f"type=bind,src={metrics_dir},dst=/app/metrics",
-            "--mount", f"type=bind,src={metrics_key},dst=/run/secrets/metrics-encryption.key,readonly",
             "--mount", f"type=bind,src={activity_dir},dst=/var/log/openclaw-activity,readonly",
             "--mount", f"type=bind,src={config_dir},dst=/openclaw-config",
             "--mount", f"type=bind,src={state_dir},dst=/app/data", *embed_args, *adapter_args, "--log-opt", "max-size=10m", "--log-opt", "max-file=3",
@@ -229,18 +230,22 @@ def main():
         run("docker", "start", created)
         mounts = json.loads(subprocess.check_output(["docker", "inspect", created]))[0]["Mounts"]
         # Every persistent path must be a host bind, never a volume or the container layer.
-        expected = {"/app/data": state_dir, "/app/metrics": metrics_dir, "/run/secrets/metrics-encryption.key": metrics_key}
+        expected = {"/app/data": state_dir, "/app/metrics": metrics_dir}
         for destination, source in expected.items():
             if not any(m["Type"] == "bind" and m["Destination"] == destination and Path(m["Source"]) == source for m in mounts):
                 raise RuntimeError(f"Deployment failed: dashboard/persistent storage — the new container does not bind-mount {source} at {destination}.")
+        if not container_healthy(created):
+            raise RuntimeError("Deployment failed: dashboard/container health — the new container exited or did not become healthy.")
         if not healthy("http://127.0.0.1:14143/healthz") or not healthy("https://live.trance-0.com/healthz", 30):
             raise RuntimeError("Deployment failed: dashboard/health verification — local or public endpoint did not become ready.")
     except Exception:
         if created:
             subprocess.run(["docker", "rm", "-f", created], check=False)
         if old_name:
+            run("docker", "update", "--restart=unless-stopped", old_name)
             run("docker", "start", old_name)
         raise
+    cleanup(active=created, rollback=old_name, apply=True)
     log.info("Deployment verified: dashboard/rollout — local and public health passed; prior container retained for rollback.")
     plugin_dir = root / "openclaw-plugin"
     destination = "/home/node/.openclaw/extensions/dashboard-stream"

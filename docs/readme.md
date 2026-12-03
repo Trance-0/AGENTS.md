@@ -59,14 +59,10 @@ The dashboard mounts that directory read-only and tails it into the live
 recording; cursors persist separately in dashboard storage. A first attachment
 starts at the current end of the logs. Later restarts resume the saved cursor.
 
-The administrator-only Usage group provides a pooled summary, per-account CPA
-quota, Bark push **Subscriptions**, and OpenClaw token metrics.
-The usage exporter records tokens by route/model in separate shared files; a
-SQLite database stores replay-safe events, pricing, and aggregation cursors.
-The CPA management key is encrypted with a separately mounted master key.
-Subscriptions store Bark device keys and per-alarm templates encrypted at rest
-and push Codex depletion, new-credit, 5-hour-pool, and CliProxy reset alarms
-every five minutes.
+The administrator-only Usage group provides local token summaries and
+OpenClaw token/cost metrics. The exporter records route/model usage in shared
+files; SQLite stores replay-safe events, pricing, and aggregation cursors.
+CPA monitoring and Bark quota/reset subscriptions were removed in 0.4.3.
 See [metrics architecture and CC Switch references](development/dashboard-metrics.md).
 
 ### Jenkins, Docker, and FRP deployment
@@ -110,8 +106,8 @@ causes, implementation decisions, and verification evidence for UI rounds.
 
 The `agent-dashboard` Jenkins job pulls `ai-infra-v0` from GitHub on push and
 builds/tests/deploys that revision. Runtime env is private on `local-docker`;
-SCM never reads local source. The deployment retains recording data and rollback
-containers. See the [Jenkins runbook](deployment/dashboard.md#jenkins-webhook-deployment-013).
+SCM never reads local source. The deployment retains recording data and one stopped rollback
+container, with bounded build/image retention. See the [Jenkins runbook](deployment/dashboard.md#jenkins-webhook-deployment-013).
 
 Announcement activity retains gateway run IDs and safe reply-generation status.
 The stream reports a parent reply pending after 90 seconds without a completed
@@ -153,8 +149,7 @@ The avatar library imports ZIP collections from upload or a public HTTPS URL,
 previews named states, edits resource mappings as new immutable packs, and
 downloads packs. Avatar widget properties select the pack/state and blink
 interval/duration. The OpenClaw scene tool returns the available avatar catalog.
-Usage Summary checks quota on load by default, has Check now/auto-update controls,
-and shows the last snapshot time. Circtime backdrop properties include the
+Usage Summary reads local token totals and has a Check now control. Circtime backdrop properties include the
 red/yellow/green Monochrome toggle; fixed dark embeds now have black backgrounds.
 
 ### Reliable task saves and delegated coding status

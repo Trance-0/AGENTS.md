@@ -113,32 +113,6 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.quota-accounts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
-}
-.quota-account {
-  border: 1px solid var(--border, #333);
-  padding: 16px;
-  border-radius: 10px;
-}
-.quota-account h3 {
-  margin: 0 0 16px;
-  font-size: 15px;
-}
-.quota-window {
-  display: grid;
-  gap: 7px;
-  margin: 18px 0;
-}
-.quota-window meter {
-  width: 100%;
-  height: 12px;
-}
-.quota-window small {
-  color: var(--muted, #aaa);
-}
 .metrics-status.tone-error {
   color: var(--error, #ff9c9c);
 }
@@ -163,9 +137,6 @@
   .metrics-pricing input[type="password"],
   .metrics-pricing input[type="url"] {
     min-width: 0;
-  }
-  .quota-accounts {
-    grid-template-columns: 1fr;
   }
 }
 .metrics-view,
@@ -208,8 +179,4 @@
   .metrics-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-.quota-window small.quota-assumed {
-  color: var(--text-dim, #bbb);
-  font-style: italic;
 }

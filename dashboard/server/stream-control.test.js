@@ -8,7 +8,7 @@ import { BroadcastStore } from "./broadcast.js";
 import { SceneStore } from "./scene/store.js";
 import { SceneService } from "./scene/service.js";
 import { StreamControl, sessionRef } from "./stream-control.js";
-import { UsageLine, usageText, MIN_GAP_MS, REFRESH_MS } from "./usage-line.js";
+import { UsageLine, usageText, MIN_GAP_MS } from "./usage-line.js";
 import { fold } from "../public/scene/reduce.js";
 import { avatarExpression } from "../public/scene/derive.js";
 import { validateWidget, mergeWidget, validateAvatarState } from "../public/scene/schema.js";
@@ -189,13 +189,12 @@ test("schema: hidden is an optional boolean that merges; avatar states are close
   assert.equal(fold(events).avatar, null, "auto clears the override");
 });
 
-test("usage line: pooled Codex windows, today's tokens with the paid fallback, cached and rate limited", async () => {
+test("usage line: local tokens with paid fallback, no quota calls, and rate limiting", async () => {
   const now = Date.UTC(2026, 10, 5, 12, 0, 0);
   const pooled = { updatedAt: now - 60000, fiveHour: { remainingPercent: 62, resetAt: now + (2 * 60 + 14) * 60000, accounts: 3, total: 3 }, week: { remainingPercent: 81, resetAt: now + ((3 * 24 + 4) * 60 + 10) * 60000, accounts: 3, total: 3 } };
   const routes = [{ route: "cpa", tokens: 1390000, costUsd: null, unpriced: 11 }, { route: "openai", tokens: 36800, costUsd: 0.42, unpriced: 0 }];
-  assert.equal(usageText({ pooled, routes, now }), "Usage after reply: dashboard/usage — Codex pool 5h 62% left, resets in 2h 14m; weekly 81% left, resets in 3d 4h 10m · today 1.43M tokens, est. $0.42 known, 11 unpriced attempts; paid fallback 36.8K tokens, est. $0.42.");
-  assert.match(usageText({ pooled: null, routes: [], now }), /Codex pool unavailable · today 0 tokens, est. cost unpriced; paid fallback 0 tokens\.$/);
-  assert.match(usageText({ pooled: { ...pooled, updatedAt: now - 3 * REFRESH_MS }, routes, now }), /\(quota as of 15m ago\)/);
+  assert.equal(usageText({ pooled, routes, now }), "Usage after reply: dashboard/usage — today 1.43M tokens, est. $0.42 known, 11 unpriced attempts; paid fallback 36.8K tokens, est. $0.42.");
+  assert.match(usageText({ pooled: null, routes: [], now }), /today 0 tokens, est. cost unpriced; paid fallback 0 tokens\.$/);
 
   const directory = await mkdtemp(path.join(os.tmpdir(), "usage-line-"));
   try {
@@ -206,17 +205,18 @@ test("usage line: pooled Codex windows, today's tokens with the paid fallback, c
     const quota = { snapshot: () => snapshot, refresh: async () => { refreshes++; snapshot.updatedAt = clock; return snapshot; } };
     const line = new UsageLine({ broadcast, metrics: { routeTotals: () => routes }, quota, secrets: { read: () => ({ endpoint: "x", key: "y" }) }, isEnabled: async () => true, now: () => clock });
     const first = await line.after(live.id);
-    assert.equal(refreshes, 1, "a snapshot older than 5 minutes is refreshed once");
-    assert.match(first.msg, /^Usage after reply: dashboard\/usage — Codex pool 5h 50% left, resets in 1h 0m; weekly 70% left/);
+    assert.equal(refreshes, 0, "CPA is never polled");
+    assert.match(first.msg, /^Usage after reply: dashboard\/usage — today/);
+    assert.equal(first.usage.codex, undefined);
     assert.ok(!JSON.stringify(first).includes("account 1"), "no account labels");
     assert.equal(first.kind, "log");
     assert.equal(await line.after(live.id), null, "one line per reply gap");
     clock += MIN_GAP_MS;
     await line.after(live.id);
-    assert.equal(refreshes, 1, "no upstream refresh within 5 minutes");
-    clock += REFRESH_MS;
+    assert.equal(refreshes, 0, "no upstream refresh");
+    clock += 5 * 60000;
     await line.after(live.id);
-    assert.equal(refreshes, 2);
+    assert.equal(refreshes, 0);
     assert.equal(await line.after("00000000-0000-4000-8000-000000000000"), null, "only the live recording");
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

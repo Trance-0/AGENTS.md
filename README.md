@@ -41,11 +41,10 @@ self-evolving, rollback-safe CI/CD loop. It is docs and check-script stubs
 only.
 
 [`dashboard/`](dashboard/README.md) is the agent dashboard behind Casdoor OIDC.
-Administrator-only plugins show CPA quota with encrypted management-key storage
-and OpenClaw token/cost usage by route and model. A **Subscriptions** tab stores
-Bark device keys and per-alarm templates (encrypted at rest) and pushes live
-Codex depletion, new-credit, 5-hour-pool, and CliProxy reset alarms every five
-minutes.
+Administrator-only panels show local token totals and estimated costs by route
+and model. CPA quota polling and Bark quota/reset subscriptions were removed
+in 0.4.3. Jenkins builds `ai-infra-v0` and retains the active dashboard plus one
+stopped rollback, ten build records, and two archived artifact sets.
 The local Docker deployment is available at <https://live.trance-0.com>, through
 the existing frpc container on a private FRP remote port. Guests can watch live streams
 and replay visible recordings; signed-in viewers can chat with the OpenClaw
@@ -158,8 +157,7 @@ The avatar library imports ZIP collections from upload or a public HTTPS URL,
 previews named states, edits resource mappings as new immutable packs, and
 downloads packs. Avatar widget properties select the pack/state and blink
 interval/duration. The OpenClaw scene tool returns the available avatar catalog.
-Usage Summary checks quota on load by default, has Check now/auto-update controls,
-and shows the last snapshot time. Circtime backdrop properties include the
+Usage Summary reads local token totals and has a Check now control. Circtime backdrop properties include the
 red/yellow/green Monochrome toggle; fixed dark embeds now have black backgrounds.
 
 ### Reliable task saves and delegated coding status

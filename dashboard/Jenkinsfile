@@ -5,7 +5,7 @@ pipeline {
     disableConcurrentBuilds()
     skipDefaultCheckout(true)
     timeout(time: 20, unit: 'MINUTES')
-    buildDiscarder(logRotator(numToKeepStr: '20'))
+    buildDiscarder(logRotator(numToKeepStr: '10', artifactNumToKeepStr: '2'))
   }
   triggers { githubPush() }
   environment {
@@ -26,15 +26,18 @@ pipeline {
         }
       }
     }
+    stage('Deployment script tests') {
+      steps { sh 'python3 -m unittest discover -s dashboard/scripts -p "test_*.py"' }
+    }
     stage('Build versioned image') {
-      steps { dir('dashboard') { sh 'docker build --progress plain --label org.opencontainers.image.revision="$GIT_COMMIT" -t "$DASHBOARD_IMAGE" .' } }
+      steps { dir('dashboard') { sh 'docker build --progress plain --label com.trance0.service=agent-dashboard --label org.opencontainers.image.revision="$GIT_COMMIT" -t "$DASHBOARD_IMAGE" .' } }
     }
     stage('Server tests') {
       steps {
         dir('dashboard') {
           sh '''
             set -eu
-            docker run --rm --entrypoint node \
+            docker run --rm --name "agent-dashboard-test-$BUILD_NUMBER" --label com.trance0.service=agent-dashboard --entrypoint node \
               --mount type=bind,src="$PWD/server",dst=/app/server,readonly \
               --mount type=bind,src="$PWD/public",dst=/app/public,readonly \
               --mount type=bind,src="$PWD/openclaw-plugin",dst=/app/openclaw-plugin,readonly \
@@ -49,7 +52,7 @@ pipeline {
           set -eu
           SMOKE_NAME="agent-dashboard-smoke-$BUILD_NUMBER"
           trap 'docker rm -f "$SMOKE_NAME" >/dev/null 2>&1 || true' EXIT
-          docker run -d --name "$SMOKE_NAME" --env-file "$DEPLOY_ENV_SOURCE" \
+          docker run -d --name "$SMOKE_NAME" --label com.trance0.service=agent-dashboard --env-file "$DEPLOY_ENV_SOURCE" \
             -e HOST=127.0.0.1 -e PORT=14143 --tmpfs /app/data:uid=1000,gid=1000,mode=0700 \
             "$DASHBOARD_IMAGE"
           for i in $(seq 1 30); do
@@ -67,6 +70,15 @@ pipeline {
     }
   }
   post {
+    always {
+      sh '''
+        set -eu
+        for name in "agent-dashboard-smoke-$BUILD_NUMBER" "agent-dashboard-test-$BUILD_NUMBER"; do
+          if docker container inspect "$name" >/dev/null 2>&1; then docker rm -f "$name"; fi
+        done
+        if [ -f dashboard/scripts/cleanup.py ]; then python3 dashboard/scripts/cleanup.py --apply; fi
+      '''
+    }
     success { echo 'Deployment complete: dashboard/Jenkins pipeline — GitHub revision tested and deployed through the public URL.' }
     failure { echo 'Deployment incomplete: dashboard/Jenkins pipeline — a required stage failed; inspect its console output.' }
   }

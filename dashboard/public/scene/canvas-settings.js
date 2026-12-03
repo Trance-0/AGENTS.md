@@ -325,6 +325,7 @@ export function canvasSettingsSection(api) {
       let spec = original;
       if (widget.type === "avatar" && key === "pack" && avatars.length) spec = { ...spec, type: "enum", options: avatars.map(p => p.id), labels: Object.fromEntries(avatars.map(p => [p.id, p.name])) };
       if (widget.type === "avatar" && key === "state") spec = { ...spec, type: "enum", options: ["auto", ...Object.keys(avatars.find(p => p.id === (widget.props.pack || "witch"))?.states || { idle: 1, blink: 1, talk: 1, think: 1, sleepy: 1 })] };
+      if (widget.type === "metric" && key === "source") spec = { ...spec, options: spec.options.filter(source => source.startsWith("tokens.") || source === widget.props.source) };
       return [key, spec, field(key, spec, widget.props?.[key] ?? spec.default, { ...options(), prefix: "canvas-field" })];
     });
     for (const [, , item] of fields) props.append(item.row);
@@ -366,8 +367,6 @@ export function canvasSettingsSection(api) {
     const now = Date.now();
     renderer.selected = showLive ? null : selected;
     renderer.update({ ...initialState(), widgets: Object.fromEntries(widgets.map(widget => [widget.id, widget])), metrics: {
-      "cpa.codex.5h": { remainingPercent: 62, resetAt: now + 2 * 3600e3 + 14 * 60e3, accounts: 3, total: 3, updatedAt: now },
-      "cpa.codex.week": { remainingPercent: 41, resetAt: now + 3 * 86400e3 + 5 * 3600e3, accounts: 3, total: 3, updatedAt: now },
       "tokens.today": { tokens: 1230000 }, "tokens.7d": { tokens: 12300000 },
     } });
     renderer.setOverride(showLive ? null : Object.fromEntries(widgets.filter(w => !w.hidden).map(w => [w.id, w])), showLive ? null : selected);
@@ -613,12 +612,11 @@ export function canvasSettingsSection(api) {
 
     const metric = section("Metric widgets", "Defaults for new metric widgets, and how often live values refresh while a metric widget is on a live stream.");
     const metricGrid = el("div", "canvas-geo-grid");
-    const source = select("canvas-default-source", "Default source", Object.entries(METRIC_SOURCES), current.defaults.metric.source);
+    const source = select("canvas-default-source", "Default source", Object.entries(METRIC_SOURCES).filter(([key]) => key.startsWith("tokens.")), current.defaults.metric.source.startsWith("tokens.") ? current.defaults.metric.source : "tokens.today");
     const colour = select("canvas-default-color", "Default colour", Object.keys(PALETTE).map(name => [name, name]), current.defaults.metric.color);
     const minutes = select("canvas-refresh-minutes", "Refresh every", REFRESH_MINUTES.map(value => [String(value), `${value} minutes`]), current.metricRefresh.minutes);
     metricGrid.append(source.wrap, colour.wrap, minutes.wrap);
-    const cpa = check("canvas-refresh-cpa", "Refresh CPA quota from upstream on each refresh (off: publish the last stored snapshot)", current.metricRefresh.cpa);
-    metric.append(metricGrid, cpa.wrap);
+    metric.append(metricGrid);
 
     const characters = section("Avatar and cat", "The built-in layout includes the checked widgets; mirroring applies to new widgets and the built-in layout.");
     const charGrid = el("div", "canvas-check-grid");
@@ -646,7 +644,7 @@ export function canvasSettingsSection(api) {
           disabledEmbeds,
           defaults: { embed: { attach: attach.input.value, theme: theme.input.value, opacity: Number(opacity.value) }, metric: { source: source.input.value, color: colour.input.value }, avatar: { mirror: avatarMirror.input.checked }, cat: { mirror: catMirror.input.checked } },
           builtin: { avatar: avatarIn.input.checked, cat: catIn.input.checked, embed: embedIn.input.checked },
-          metricRefresh: { minutes: Number(minutes.input.value), cpa: cpa.input.checked },
+          metricRefresh: { minutes: Number(minutes.input.value), cpa: false },
         }) });
         await load({ keepDraft: true });
         configStatus.textContent = `Configuration saved ${new Date(view.settings.updatedAt).toLocaleTimeString()}.`;

@@ -74,15 +74,15 @@ try {
   const response = await context.request.get(`/api/admin/avatars/${pack.id}/download`);
   assert.equal(response.status(), 200); assert.ok(unzipSync(new Uint8Array(await response.body()))['idle.png']);
   let refreshes = 0;
-  await page.route('**/api/admin/metrics/summary?*', async route => {
-    if (new URL(route.request().url()).searchParams.get('refresh') === '1') refreshes++;
-    await route.fulfill({ json: { note: 'Fixture', cpa: { enabled: true }, tokens: {}, codex: { updatedAt: Date.now(), fiveHour: { remainingPercent: 62, accounts: 1, total: 1 }, week: { remainingPercent: 75, accounts: 1, total: 1 } } } });
+  await page.route('**/api/admin/metrics/summary*', async route => {
+    refreshes++;
+    await route.fulfill({ json: { note: 'Fixture', tokens: { today: 42, week: 42, month: 42 } } });
   });
   await page.goto('/#usage/usage-summary', { waitUntil: 'domcontentloaded' });
-  await page.getByText('Last updated', { exact: false }).waitFor(); assert.equal(refreshes, 1);
-  assert.equal(await page.getByLabel('Automatically update quota').isChecked(), true);
+  await page.locator('.summary-tokens .card').first().waitFor(); assert.equal(refreshes, 1);
+  assert.equal(await page.getByLabel('Automatically update quota').count(), 0);
   await page.getByRole('button', { name: 'Check now', exact: true }).click();
   await page.waitForTimeout(100); assert.equal(refreshes, 2);
   assert.deepEqual(errors, []);
-  console.info('Canvas feature Chromium passed: monochrome on/off without changing theme, selection/drag scroll stability, pointer move/resize/draw, blink settings, ZIP upload/download, automatic quota refresh and update time.');
+  console.info('Canvas feature Chromium passed: monochrome on/off without changing theme, selection/drag scroll stability, pointer move/resize/draw, blink settings, ZIP upload/download, local token summary and update time.');
 } finally { await browser.close(); }

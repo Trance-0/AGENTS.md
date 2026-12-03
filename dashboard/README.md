@@ -46,20 +46,13 @@ stream; live edits are also recorded, so replay shows them. See the
 [runbook](../docs/deployment/dashboard.md#stream-scenes-and-widgets-020) for
 the admin and OpenClaw scene APIs and the CSP.
 
-## Usage and quota
+## Usage metrics
 
-Administrators see the **Usage** group: Summary (pooled Codex quota with reset
-countdowns, token totals), CPA quota (per account), and Token metrics.
-Save your CPA remote dashboard management key in the quota panel; it is stored
-encrypted on the dashboard side. OpenClaw usage offers token and price views,
-route/model filters, trends, breakdowns, and editable rates. Usage without a
-known price is labeled unpriced. Collection starts with the installed plugin
-and does not depend on a public broadcast.
-
-See the [metrics design](../docs/development/dashboard-metrics.md) for the
-CC Switch source references and accounting semantics, and the
-[deployment runbook](../docs/deployment/dashboard.md#admin-usage-and-quota-metrics)
-for the separate encryption key and persistent SQLite storage.
+Administrators see Summary (local token totals) and Token metrics (route/model
+usage and estimated costs). Set known route/model rates in Token metrics;
+unknown prices remain explicitly unpriced. CPA quota monitoring and Bark
+subscriptions were removed in 0.4.3. Historical private files are preserved.
+See the [metrics guide](../docs/development/dashboard-metrics.md).
 
 ## Panels
 
@@ -79,8 +72,7 @@ reach the browser.
 | OpenClaw · Status | `openclaw` | Gateway health and the chat agents' active model chains. |
 | OpenClaw · Chat agent settings, Scheduled tasks | `openclaw-config` | Plain-language chat configuration sections, with masked credentials and backup-aware JSON editing (admin). |
 | OpenClaw · Coding agent settings | `openclaw-coding` | OpenCode tool list, ordered coding model fallback chain, reasoning effort, and provider credentials (admin). |
-| Usage · Summary | `usage-summary` | Pooled Codex quota and token totals (admin). |
-| Usage · CPA quota | `cpa-quota` | Per-account quota (admin). |
+| Usage · Summary | `usage-summary` | Local token totals (admin). |
 | Usage · Token metrics | `usage-metrics` | Tokens and estimated cost (admin). |
 | Adapters · AstrBot | `astrbot` | QQ/WeChat relay status. |
 | Builds | `build-status` | Jenkins build / LKG status (read-only). |
@@ -198,8 +190,9 @@ The `agent-dashboard` Jenkins job reads `dashboard/Jenkinsfile` from GitHub
 branch `ai-infra-v0`. The GitHub push webhook runs remote checkout, a versioned
 image build, Node 22 server tests, an isolated smoke check, recording backup,
 and deployment. Runtime secrets stay on the build agent. Existing live streams
-resume with the same recording ID after deployment; prior containers and images
-are retained for rollback. Changed OpenClaw plugin code is deployed as well.
+resume with the same recording ID after deployment. The active container and
+one stopped rollback are retained; older dashboard containers/images are removed.
+Jenkins keeps ten builds and two artifact sets. Changed OpenClaw plugin code is deployed as well.
 
 See the [Jenkins runbook](../docs/deployment/dashboard.md#jenkins-webhook-deployment-013)
 for job setup, private env paths, container-agent Git pushes, and verification.
@@ -225,8 +218,7 @@ The avatar library imports ZIP collections from upload or a public HTTPS URL,
 previews named states, edits resource mappings as new immutable packs, and
 downloads packs. Avatar widget properties select the pack/state and blink
 interval/duration. The OpenClaw scene tool returns the available avatar catalog.
-Usage Summary checks quota on load by default, has Check now/auto-update controls,
-and shows the last snapshot time. Circtime backdrop properties include the
+Usage Summary reads local token totals and has a Check now control. Circtime backdrop properties include the
 red/yellow/green Monochrome toggle; fixed dark embeds now have black backgrounds.
 
 ### Reliable task saves and delegated coding status

@@ -49,7 +49,7 @@ export const WIDGET_TYPES = Object.freeze({
   metric: {
     label: "Metric", rect: { x: 0.05, y: 0.06, w: 0.24, h: 0.14 },
     props: {
-      source: { type: "enum", label: "Source", options: Object.keys(METRIC_SOURCES), labels: METRIC_SOURCES, default: "cpa.codex.5h" },
+      source: { type: "enum", label: "Source", options: Object.keys(METRIC_SOURCES), labels: METRIC_SOURCES, default: "tokens.today" },
       label: { type: "string", label: "Label (blank uses the source name)", min: 0, max: 40, default: "" },
       color: colour,
     },
@@ -279,9 +279,8 @@ export function defaultSettings() {
     defaults,
     // Which built-in widgets the built-in layout includes.
     builtin: { avatar: true, cat: true, embed: true },
-    // Metric widgets: refresh interval while a metric widget is live, and
-    // whether that refresh also asks CPA for new quota (decision 2).
-    metricRefresh: { minutes: 5, cpa: true },
+    // Refresh local token widgets. Retain the inert CPA field for saved settings.
+    metricRefresh: { minutes: 5, cpa: false },
   };
 }
 
@@ -340,6 +339,7 @@ export function withDefaults(input, defaults = {}) {
   const props = plain(input.props) ? { ...input.props } : input.props === undefined ? {} : input.props;
   if (!plain(props)) return input;
   for (const key of DEFAULT_PROPS[input.type]) if (props[key] === undefined && defaults[input.type][key] !== undefined) props[key] = defaults[input.type][key];
+  if (input.type === "metric" && input.props?.source === undefined && props.source?.startsWith("cpa.")) props.source = "tokens.today";
   return { ...input, props };
 }
 
